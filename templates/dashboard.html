@@ -1,0 +1,324 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="dashboard-container">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-card">
+      <h5>Account</h5>
+      <div class="user-info">
+        <p>User:</p>
+        <h6>{{ username }}</h6>
+      </div>
+
+      <ul class="sidebar-nav">
+        <li>
+          <a href="{{ url_for('dashboard') }}" class="active">
+            <i class="fas fa-check"></i>
+            Dashboard
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('transfer') }}">
+            <i class="fas fa-exchange-alt"></i>
+            Transfer
+          </a>
+        </li>
+        <li>
+          <a href="#" onclick="openModal('depositModal'); return false;">
+            <i class="fas fa-plus-square"></i>
+            Deposit
+          </a>
+        </li>
+        <li>
+          <a href="#" onclick="openModal('withdrawModal'); return false;">
+            <i class="fas fa-money-bill-wave"></i>
+            Withdraw
+          </a>
+        </li>
+        <li>
+          <a href="#">
+            <i class="fas fa-cog"></i>
+            Settings
+          </a>
+        </li>
+      </ul>
+
+      <hr class="sidebar-divider">
+
+      <div class="cards-section">
+        <h6>Your Cards</h6>
+        {% for c in cards %}
+        <div class="card-preview">
+          <div class="card-number">•••• •••• •••• {{ c.mask.split('-')[-1] }}</div>
+          <div class="card-details">
+            <div>{{ c.holder }}</div>
+            <div style="text-align: right;">
+              <div>{{ c.type }}</div>
+              <div>Exp {{ c.expiry }}</div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+        <button class="add-card-btn" onclick="openModal('addCardModal'); return false;">
+          <i class="fas fa-plus"></i> Add Card
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Success Banner -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          {% if category == 'success' %}
+            <div class="success-banner">
+              <span>{{ message }}</span>
+              <button class="close-btn" onclick="this.parentElement.style.display='none'">
+                <i class="fas fa-times"></i>
+              </button>
+            </div>
+          {% endif %}
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+    
+    <!-- Balance and Savings Cards -->
+    <div class="cards-grid">
+      <!-- Total Balance Card -->
+      <div class="info-card balance">
+        <div class="info-card-header">
+          <div>
+            <div class="card-label">Total Balance</div>
+            <div class="card-value">₹ {{ "{:,.2f}".format(balance) }}</div>
+            <div class="account-number">A/C {{ account_number }}</div>
+          </div>
+          <i class="fas fa-wallet"></i>
+        </div>
+      </div>
+
+      <!-- Total Savings Card -->
+      <div class="info-card savings">
+        <div class="info-card-header">
+          <div>
+            <div class="card-label">Total Savings</div>
+            <div class="card-value">₹ {{ "{:,.2f}".format(savings_amount) }}</div>
+          </div>
+          <i class="fas fa-piggy-bank"></i>
+        </div>
+        <div class="progress-section">
+          <div class="progress-info">
+            <span>Savings progress</span>
+          </div>
+          <div class="progress-bar-container">
+            <div class="progress-bar" style="width: {{ savings_percent }}%;"></div>
+          </div>
+          <div class="progress-info">
+            <span>Goal: ₹{{ "{:,}".format(savings_goal) }}</span>
+          </div>
+          <div class="savings-buttons">
+            <button class="savings-btn" onclick="openModal('moveToSavingsModal'); return false;">Move to Savings</button>
+            <button class="savings-btn" onclick="openModal('moveFromSavingsModal'); return false;">From Savings → Balance</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Transactions and Cards Section -->
+    <div class="content-grid">
+      <!-- Recent Transactions -->
+      <div class="transactions-card">
+        <div class="card-header">
+          <h6>Recent Transactions</h6>
+          <a href="{{ url_for('transactions_page') }}">View all</a>
+        </div>
+        <ul class="transactions-list">
+          {% set recent_transactions = transactions[:5] %}
+          {% if recent_transactions %}
+            {% for t in recent_transactions %}
+            <li class="transaction-item">
+              <div class="transaction-info">
+                <div class="transaction-title">{{ t.remarks }}</div>
+                <div class="transaction-date">{{ t.time }}</div>
+              </div>
+              <div class="transaction-amount {% if t.amount > 0 %}positive{% else %}negative{% endif %}">
+                {% if t.amount > 0 %}+{% endif %}₹{{ "{:,}".format(t.amount if t.amount > 0 else -t.amount) }}
+              </div>
+            </li>
+            {% endfor %}
+          {% else %}
+            <li class="transaction-item">
+              <div class="transaction-info">
+                <div class="transaction-title" style="color: var(--muted);">No transactions yet.</div>
+              </div>
+            </li>
+          {% endif %}
+        </ul>
+      </div>
+
+      <!-- Your Cards Section -->
+      <div class="cards-main-card">
+        <div class="card-header">
+          <h6>Your Cards</h6>
+          <a href="#">Manage</a>
+        </div>
+        {% for c in cards %}
+        <div class="card-display">
+          <div class="card-number-masked">{{ c.mask }}</div>
+          <div class="card-holder-info">
+            <span>{{ c.holder }} • Exp {{ c.expiry }}</span>
+            <div class="card-actions">
+              <button class="card-action-btn">
+                <i class="fas fa-envelope"></i>
+              </button>
+              <button class="card-action-btn">
+                <i class="fas fa-times"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Deposit Modal -->
+<div class="modal" id="depositModal">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST">
+        <div class="modal-header">
+          <h5 class="modal-title">Add Money to Account</h5>
+          <button type="button" class="btn-close" onclick="closeModal('depositModal')">×</button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" name="action" value="deposit">
+          <label class="form-label">Amount (₹)</label>
+          <input type="number" name="amount" class="form-control" min="1" required>
+          <div style="font-size: 0.85rem; color: var(--muted); margin-top: 0.5rem;">This will create a deposit transaction in your account.</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('depositModal')">Cancel</button>
+          <button type="submit" class="btn btn-success">Deposit Now</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Withdraw Modal -->
+<div class="modal" id="withdrawModal">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST">
+        <div class="modal-header">
+          <h5 class="modal-title">Withdraw Money</h5>
+          <button type="button" class="btn-close" onclick="closeModal('withdrawModal')">×</button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" name="action" value="withdraw">
+          <label class="form-label">Amount (₹)</label>
+          <input type="number" name="amount" class="form-control" min="1" required>
+          <div style="font-size: 0.85rem; color: var(--muted); margin-top: 0.5rem;">This will withdraw money from your account if you have sufficient balance.</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('withdrawModal')">Cancel</button>
+          <button type="submit" class="btn btn-danger">Withdraw</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Move to Savings Modal -->
+<div class="modal" id="moveToSavingsModal">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('move_to_savings') }}">
+        <div class="modal-header">
+          <h5 class="modal-title">Move to Savings</h5>
+          <button type="button" class="btn-close" onclick="closeModal('moveToSavingsModal')">×</button>
+        </div>
+        <div class="modal-body">
+          <label class="form-label">Amount to move (₹)</label>
+          <input type="number" name="amount" class="form-control" min="1" required>
+          <div style="font-size: 0.85rem; color: var(--muted); margin-top: 0.5rem;">This will decrease your balance and increase your savings.</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('moveToSavingsModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Move Now</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Move from Savings Modal -->
+<div class="modal" id="moveFromSavingsModal">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('move_from_savings') }}">
+        <div class="modal-header">
+          <h5 class="modal-title">Transfer from Savings to Balance</h5>
+          <button type="button" class="btn-close" onclick="closeModal('moveFromSavingsModal')">×</button>
+        </div>
+        <div class="modal-body">
+          <label class="form-label">Amount to transfer (₹)</label>
+          <input type="number" name="amount" class="form-control" min="1" required>
+          <div style="font-size: 0.85rem; color: var(--muted); margin-top: 0.5rem;">This will decrease your savings and increase your main account balance.</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('moveFromSavingsModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Transfer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Add Card Modal -->
+<div class="modal" id="addCardModal">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST" action="#">
+        <div class="modal-header">
+          <h5 class="modal-title">Add New Card</h5>
+          <button type="button" class="btn-close" onclick="closeModal('addCardModal')">×</button>
+        </div>
+        <div class="modal-body">
+          <label class="form-label">Card Holder</label>
+          <input name="card_holder" class="form-control" />
+          <label class="form-label">Card Number</label>
+          <input name="card_number" class="form-control" />
+          <label class="form-label">Expiry</label>
+          <input name="expiry" class="form-control" placeholder="MM/YY"/>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('addCardModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Card</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function openModal(modalId) {
+  document.getElementById(modalId).classList.add('show');
+}
+
+function closeModal(modalId) {
+  document.getElementById(modalId).classList.remove('show');
+}
+
+// Close modal when clicking outside
+window.onclick = function(event) {
+  if (event.target.classList.contains('modal')) {
+    event.target.classList.remove('show');
+  }
+}
+</script>
+
+{% endblock %}

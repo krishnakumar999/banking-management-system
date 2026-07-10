@@ -1,0 +1,28 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card p-4">
+      <h3 class="mb-3">Sign In</h3>
+      <form method="POST">
+        <input type="hidden" name="action" value="signin">
+        <div class="mb-2">
+          <label class="form-label">Username</label>
+          <input class="form-control" name="username" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Password</label>
+          <input type="password" class="form-control" name="password" required>
+        </div>
+        <button class="btn btn-primary w-100" type="submit">Sign In</button>
+      </form>
+
+      <hr class="my-3">
+      <form method="POST">
+        <input type="hidden" name="action" value="signup">
+        <button class="btn btn-outline-light w-100" type="submit">Create New Account</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
